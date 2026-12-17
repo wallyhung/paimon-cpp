@@ -94,7 +94,7 @@ Result<std::unique_ptr<AuthProvider>> RestAuthFactory::Get(
     if (factory_creator == nullptr) {
         return Status::Invalid("factory creator is null pointer");
     }
-    Factory* factory = factory_creator->Create(identifier);
+    PAIMON_ASSIGN_OR_RAISE(Factory* factory, factory_creator->Resolve("auth", identifier));
     if (factory == nullptr) {
         return Status::NotImplemented(fmt::format(
             "unsupported token provider: {}, supported built-in providers are 'bear' and 'dlf'",
