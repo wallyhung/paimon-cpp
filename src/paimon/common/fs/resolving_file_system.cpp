@@ -19,6 +19,7 @@
 #include "paimon/common/fs/resolving_file_system.h"
 
 #include <mutex>
+#include <optional>
 #include <shared_mutex>
 #include <utility>
 
@@ -28,6 +29,20 @@
 #include "paimon/fs/file_system_factory.h"
 
 namespace paimon {
+namespace {
+std::mutex mapping_mutex;
+std::optional<std::map<std::string, std::string>> scheme_mapping;
+}  // namespace
+
+Status FileSystemFactory::InstallSchemeMapping(const std::map<std::string, std::string>& mapping) {
+    PAIMON_ASSIGN_OR_RAISE(auto normalized, ResolvingFileSystem::NormalizeSchemeMap(mapping));
+    std::lock_guard<std::mutex> lock(mapping_mutex);
+    if (scheme_mapping) {
+        return Status::Invalid("filesystem scheme mapping already installed");
+    }
+    scheme_mapping = std::move(normalized);
+    return Status::OK();
+}
 
 Result<std::map<std::string, std::string>> ResolvingFileSystem::NormalizeSchemeMap(
     const std::map<std::string, std::string>& scheme_to_fs_identifier) {
@@ -109,6 +124,18 @@ Result<std::shared_ptr<FileSystem>> ResolvingFileSystem::GetRealFileSystem(
     auto identifier_iter = scheme_to_fs_identifier_.find(path.scheme);
     if (identifier_iter != scheme_to_fs_identifier_.end()) {
         identifier = identifier_iter->second;
+    } else {
+        std::lock_guard<std::mutex> lock(mapping_mutex);
+        if (scheme_mapping) {
+            auto it = scheme_mapping->find(path.scheme.empty() ? "file" : path.scheme);
+            if (it == scheme_mapping->end()) {
+                return Status::Invalid("filesystem scheme has no registered provider");
+            }
+            if (options_.count("file-system") && identifier != it->second) {
+                return Status::Invalid("file-system conflicts with URI scheme");
+            }
+            identifier = it->second;
+        }
     }
     PAIMON_ASSIGN_OR_RAISE(std::shared_ptr<FileSystem> fs,
                            FileSystemFactory::Get(identifier, uri, options_));

@@ -94,6 +94,12 @@ function(add_paimon_lib LIB_NAME)
     add_library(${LIB_NAME}_objlib OBJECT ${ARG_SOURCES})
     target_link_libraries(${LIB_NAME}_objlib
                           PRIVATE "$<BUILD_INTERFACE:paimon_sanitizer_flags>")
+    if(PAIMON_FACTORY_PLUGINS AND LIB_NAME MATCHES
+       "^paimon_.*(_file_system|_file_format|_index)$")
+        target_compile_definitions(${LIB_NAME}_objlib PRIVATE PAIMON_FACTORY_PLUGIN)
+        target_sources(${LIB_NAME}_objlib PRIVATE
+                       "${PROJECT_SOURCE_DIR}/src/paimon/common/factories/plugin_entry.cpp")
+    endif()
     if(CMAKE_CXX_COMPILER_ID STREQUAL "AppleClang" OR CMAKE_CXX_COMPILER_ID STREQUAL
                                                       "Clang")
         target_compile_options(${LIB_NAME}_objlib PRIVATE -Wno-global-constructors)

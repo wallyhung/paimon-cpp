@@ -73,6 +73,14 @@ option(PAIMON_ENABLE_REST
        "Whether to enable the rest catalog (requires libcurl and OpenSSL)" OFF)
 option(PAIMON_USE_STATIC_CURL_OPENSSL
        "Statically link libcurl and OpenSSL into shared libraries with hidden symbols" OFF)
+option(PAIMON_FACTORY_PLUGINS
+       "Build explicit ELF factory providers for modular FS/format/index plugins" OFF)
+if(PAIMON_FACTORY_PLUGINS)
+    if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR NOT PAIMON_BUILD_SHARED OR PAIMON_BUILD_STATIC)
+        message(FATAL_ERROR "Explicit factory providers require a Linux shared-only build")
+    endif()
+    add_compile_definitions(PAIMON_FACTORY_PLUGINS)
+endif()
 if(PAIMON_ENABLE_ORC)
     add_definitions(-DPAIMON_ENABLE_ORC)
 endif()

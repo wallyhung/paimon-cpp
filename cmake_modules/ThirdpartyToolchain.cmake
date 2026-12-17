@@ -2153,10 +2153,19 @@ macro(build_arrow)
                                     PAIMON_RE2_BUILD_VERSION
                                     PAIMON_RE2_BUILD_SHA256_CHECKSUM)
 
-    add_library(arrow STATIC IMPORTED)
-    set_target_properties(arrow
-                          PROPERTIES IMPORTED_LOCATION "${ARROW_PREFIX}/lib/libarrow.a"
-                                     INTERFACE_INCLUDE_DIRECTORIES "${ARROW_INCLUDE_DIR}")
+    set(PAIMON_BUNDLED_ARROW_DSO "" CACHE FILEPATH
+        "Optional shared runtime built from the same bundled Arrow archives")
+    if(PAIMON_BUNDLED_ARROW_DSO)
+        if(NOT EXISTS "${PAIMON_BUNDLED_ARROW_DSO}" OR PAIMON_BUILD_STATIC)
+            message(FATAL_ERROR "A matching Arrow DSO and shared-only build are required")
+        endif()
+        add_library(arrow SHARED IMPORTED)
+        set_target_properties(arrow PROPERTIES IMPORTED_LOCATION "${PAIMON_BUNDLED_ARROW_DSO}")
+    else()
+        add_library(arrow STATIC IMPORTED)
+        set_target_properties(arrow PROPERTIES IMPORTED_LOCATION "${ARROW_PREFIX}/lib/libarrow.a")
+    endif()
+    set_target_properties(arrow PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "${ARROW_INCLUDE_DIR}")
 
     add_library(arrow_dataset STATIC IMPORTED)
     set_target_properties(arrow_dataset

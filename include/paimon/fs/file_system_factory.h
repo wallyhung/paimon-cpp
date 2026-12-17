@@ -36,6 +36,10 @@ class PAIMON_EXPORT FileSystemFactory : public Factory {
     virtual Result<std::unique_ptr<FileSystem>> Create(
         const std::string& path, const std::map<std::string, std::string>& options) const = 0;
 
+    /// Optionally install the process-wide fallback mapping before opening catalogs.
+    /// Per-catalog mappings take precedence. Unmapped schemes fail closed once installed.
+    static Status InstallSchemeMapping(const std::map<std::string, std::string>& mapping);
+
     /// Get `FileSystem` corresponding to identifier and specific path.
     /// @pre Factory is already registered.
     static Result<std::unique_ptr<FileSystem>> Get(

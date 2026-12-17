@@ -32,9 +32,33 @@ class PAIMON_EXPORT Factory {
 
 }  // namespace paimon
 
+#ifdef PAIMON_FACTORY_PLUGIN
+// ELF providers export a single entry point. Registration is explicit so an
+// invalid bundle cannot mutate the process registry during dlopen().
+namespace paimon {
+using FactoryBuilder = Factory* (*)();
+using FactoryEntry = const FactoryBuilder* (*)(size_t*);
+}  // namespace paimon
+
+#if defined(__has_attribute)
+#if __has_attribute(retain)
+#define PAIMON_RETAIN_BUILDER __attribute__((retain))
+#endif
+#endif
+#ifndef PAIMON_RETAIN_BUILDER
+#define PAIMON_RETAIN_BUILDER
+#endif
+
+#define REGISTER_PAIMON_FACTORY(PAIMON_FACTORY)                                        \
+    static paimon::Factory* Make##PAIMON_FACTORY() { return new PAIMON_FACTORY; }     \
+    PAIMON_RETAIN_BUILDER                                                             \
+    __attribute__((section("paimon_builders"), used, aligned(sizeof(void*))))          \
+    static const paimon::FactoryBuilder kMake##PAIMON_FACTORY = Make##PAIMON_FACTORY
+#else
 #define REGISTER_PAIMON_FACTORY(PAIMON_FACTORY)                                    \
     static __attribute__((constructor)) void Register##PAIMON_FACTORY##Factory() { \
         auto factory_creator = paimon::FactoryCreator::GetInstance();              \
         auto* factory = new PAIMON_FACTORY;                                        \
         factory_creator->Register(factory->Identifier(), factory);                 \
     }
+#endif

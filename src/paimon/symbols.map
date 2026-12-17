@@ -16,6 +16,7 @@
 
 {
     global:
+        paimon_factories_v1;
         extern "C++" {
             *paimon::*;
         };
